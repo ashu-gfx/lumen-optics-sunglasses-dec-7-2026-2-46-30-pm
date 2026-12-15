@@ -1,0 +1,8 @@
+{
+  "name": "Lumen Optics — Sunglasses",
+  "description": "Interactive 3D lens and infinite grid sunglasses catalogue.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

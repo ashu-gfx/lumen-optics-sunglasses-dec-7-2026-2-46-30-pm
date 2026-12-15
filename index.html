@@ -1,0 +1,1667 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lumen Optics — Sunglasses</title>
+    <meta name="description" content="Interactive 3D lens and infinite grid sunglasses catalogue." />
+    <meta property="og:title" content="Lumen Optics — Sunglasses" />
+    <meta property="og:description" content="Interactive 3D lens and infinite grid sunglasses catalogue." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+    <style>
+      :root {
+        --stage: #E4E8EC;
+        --line: #C2C8CE;
+        --soft: #8EA8BE;
+        --accent: #334B61;
+        --ink: #252B31;
+        --dark: #12171C;
+      }
+
+      *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--stage);
+        color: var(--ink);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        overflow-x: hidden;
+      }
+
+      #bg {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        pointer-events: none;
+        display: block;
+      }
+
+      #gl {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+        touch-action: pan-y;
+        display: block;
+      }
+
+      #gl.free {
+        touch-action: none;
+        cursor: grab;
+      }
+
+      #gl.hot {
+        cursor: pointer;
+      }
+
+      #gl.free.hot {
+        cursor: pointer;
+      }
+
+      #gl.drag,
+      #gl.free.drag {
+        cursor: grabbing;
+      }
+
+      #shadow {
+        position: fixed;
+        left: 50%;
+        height: 60px;
+        transform: translateX(-50%);
+        z-index: 1;
+        pointer-events: none;
+        background: radial-gradient(closest-side, rgba(37, 43, 49, 0.16), transparent);
+        opacity: 0;
+      }
+
+      #pill {
+        position: fixed;
+        top: 26px;
+        right: 28px;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px;
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(14px) saturate(1.2);
+        -webkit-backdrop-filter: blur(14px) saturate(1.2);
+        border-radius: 999px;
+        box-shadow: 0 1px 2px rgba(18, 23, 28, 0.06), 0 6px 22px rgba(18, 23, 28, 0.06);
+        font-size: 12px;
+        line-height: 1;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(var(--pill-y, 0px));
+        user-select: none;
+      }
+
+      #pill button {
+        border: none;
+        background: transparent;
+        color: var(--ink);
+        font-family: inherit;
+        font-size: inherit;
+        font-weight: 400;
+        line-height: 1;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.25s, color 0.25s;
+      }
+
+      #pill .flat-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(18, 23, 28, 0.12);
+        margin-right: 4px;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        padding: 0;
+      }
+
+      #pill .flat-btn svg {
+        display: block;
+        transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      #pill .flat-btn.on svg {
+        transform: rotate(45deg);
+      }
+
+      #pill .toggle {
+        padding: 7px 12px;
+        border-radius: 999px;
+      }
+
+      #pill .toggle.on {
+        background: rgba(51, 75, 97, 0.10);
+        color: var(--accent);
+        font-weight: 500;
+      }
+
+      #pill .seg {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-left: 6px;
+        padding-left: 6px;
+        border-left: 1px solid rgba(37, 43, 49, 0.1);
+      }
+
+      #pill .seg button {
+        padding: 7px 11px;
+        border-radius: 999px;
+      }
+
+      #pill .seg button.on {
+        background: var(--accent);
+        color: #fff;
+        font-weight: 500;
+      }
+
+      #minus {
+        position: fixed;
+        bottom: 7vh;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 5;
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        border: none;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(18, 23, 28, 0.12), 0 6px 18px rgba(18, 23, 28, 0.08);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #focus {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        pointer-events: none;
+        opacity: 0;
+      }
+
+      #focus .name {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 15px;
+        font-weight: 400;
+        letter-spacing: 0.005em;
+        color: var(--ink);
+        text-align: center;
+        white-space: nowrap;
+      }
+
+      #focus .row {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 44px;
+        white-space: nowrap;
+      }
+
+      #focus .price {
+        font-size: 15px;
+        font-weight: 400;
+        color: var(--ink);
+      }
+
+      #focus .buy {
+        font-family: inherit;
+        font-weight: 500;
+        font-size: 12.5px;
+        line-height: 1;
+        color: #fff;
+        background: var(--accent);
+        border: none;
+        border-radius: 999px;
+        padding: 9px 22px;
+        cursor: pointer;
+        pointer-events: none;
+        transition: opacity 0.2s, transform 0.2s;
+      }
+
+      #focus .buy:active {
+        transform: scale(0.97);
+      }
+
+      #hoverTag {
+        position: fixed;
+        z-index: 4;
+        transform: translateX(-50%);
+        text-align: center;
+        font-size: 10.5px;
+        line-height: 1.45;
+        color: rgba(37, 43, 49, 0.55);
+        pointer-events: none;
+        white-space: nowrap;
+        opacity: 0;
+      }
+
+      #hoverTag span {
+        display: block;
+      }
+
+      #close {
+        position: fixed;
+        z-index: 5;
+        width: 26px;
+        height: 26px;
+        border: 1px solid var(--ink);
+        border-radius: 4px;
+        background: transparent;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      main {
+        position: relative;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .sec {
+        height: 100vh;
+        pointer-events: none;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @media (max-width: 760px) {
+        #pill {
+          top: 14px;
+          right: 50%;
+          transform: translate(50%, var(--pill-y, 0px));
+          font-size: 11px;
+          gap: 0;
+          padding: 4px;
+        }
+
+        #pill .flat-btn {
+          width: 26px;
+          height: 26px;
+          margin-right: 2px;
+        }
+
+        #pill .toggle {
+          padding: 6px 8px;
+        }
+
+        #pill .seg {
+          margin-left: 2px;
+          padding-left: 2px;
+          gap: 0;
+        }
+
+        #pill .seg button {
+          padding: 6px 8px;
+        }
+
+        #focus .row {
+          gap: 28px;
+        }
+
+        #focus .name,
+        #focus .price {
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="bg"></canvas>
+    <canvas id="gl"></canvas>
+    <div id="shadow"></div>
+
+    <nav id="pill" aria-label="Filters">
+      <button type="button" class="flat-btn" id="flatBtn" aria-label="Toggle flat layout">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M6 1.5V10.5M1.5 6H10.5" stroke="#252B31" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button type="button" class="toggle" data-filter="round">Round</button>
+      <button type="button" class="toggle" data-filter="aviator">Aviator</button>
+      <button type="button" class="toggle" data-filter="under150">Under $150</button>
+      <div class="seg" role="group" aria-label="Material">
+        <button type="button" class="on" data-mat="all">All</button>
+        <button type="button" data-mat="acetate">Acetate</button>
+        <button type="button" data-mat="metal">Metal</button>
+      </div>
+    </nav>
+
+    <button type="button" id="minus" aria-label="Return to sphere">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <path d="M1.5 6H10.5" stroke="#252B31" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <div id="focus">
+      <div class="name"></div>
+      <div class="row">
+        <span class="price"></span>
+        <button type="button" class="buy">Buy Now</button>
+      </div>
+    </div>
+
+    <div id="hoverTag">
+      <span class="ht-name"></span>
+      <span class="ht-price"></span>
+    </div>
+
+    <button type="button" id="close" aria-label="Close focus">
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+        <path d="M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5" stroke="#252B31" stroke-width="1.3" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <main>
+      <section class="sec"><h1 class="sr-only">Sunglasses collection</h1></section>
+      <section class="sec"><h2 class="sr-only">Browse the grid</h2></section>
+      <section class="sec"><h2 class="sr-only">Product focus</h2></section>
+    </main>
+
+    <script type="module">
+      import * as THREE from 'three';
+
+      const SHEET_URLS = [
+        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261201_071427_37674baf-49d2-4843-ba36-ec950b721853.png&w=3840&q=85',
+        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261201_072038_69d2fb68-588a-4346-b90b-8aef7a23605c.png&w=3840&q=85',
+        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261201_072039_4871323d-ce73-4288-91b6-947d2b798f8f.png&w=3840&q=85',
+        'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261201_072041_a66a9de9-b1cb-4245-ad4f-5486caba45f4.png&w=3840&q=85',
+      ];
+
+      const RAW_PRODUCTS = [
+        [0, 'Vela Round 48 Havana Green', 78, 0, 63, 69, 843, 341, 'R C'],
+        [1, 'Orla Round 55 Dark Havana', 258, 0, 1021, 71, 843, 340, 'R C'],
+        [2, 'Nimo Round 53 Honey Green', 248, 0, 1986, 72, 836, 336, 'R C'],
+        [3, 'Seren Round 51 Black Smoke', 238, 0, 2942, 67, 831, 344, 'R C'],
+        [4, 'Arlo Round 49 Crystal Green', 228, 0, 63, 501, 839, 350, 'R C'],
+        [5, 'Juno Round 56 Smoke Crystal', 218, 0, 1023, 502, 837, 345, 'R C'],
+        [6, 'Kite Round 54 Steel Blue', 208, 0, 1983, 506, 836, 348, 'R C'],
+        [7, 'Lumen Round 52 Champagne Fade', 198, 0, 2942, 504, 833, 352, 'R C'],
+        [8, 'Rhea Round 50 Cream Brown', 188, 0, 64, 925, 842, 352, 'R C'],
+        [9, 'Tova Round 48 Tortoise Green', 178, 0, 1028, 933, 835, 335, 'R C'],
+        [10, 'Ines Round 55 Espresso Oval', 168, 0, 1984, 953, 841, 298, 'R C'],
+        [11, 'Calder Round 53 Black Oval', 158, 0, 2943, 962, 832, 285, 'R C'],
+        [12, 'Mara Round 51 Slate Oval', 148, 0, 63, 1369, 843, 309, 'R C'],
+        [13, 'Vela Round 49 Honey Oval', 138, 0, 1022, 1369, 843, 312, 'R C'],
+        [14, 'Orla Round 56 Crystal Blue Fade', 128, 0, 1982, 1358, 841, 338, 'R C'],
+        [15, 'Nimo Round 54 Olive Green', 118, 0, 2942, 1366, 834, 331, 'R C'],
+        [16, 'Seren Round 52 Havana Fade', 108, 0, 64, 1758, 843, 339, 'R C'],
+        [17, 'Arlo Round 50 Grey Crystal', 98, 0, 1021, 1767, 846, 327, 'R C'],
+        [18, 'Juno Round 48 Cream Green', 88, 0, 1982, 1770, 840, 332, 'R C'],
+        [19, 'Kite Round 55 Dark Tortoise', 78, 0, 2945, 1770, 831, 333, 'R C'],
+        [20, 'Lumen Pilot 53 Silver Smoke', 258, 1, 53, 80, 854, 313, 'A M'],
+        [21, 'Rhea Pilot 51 Gunmetal Green', 248, 1, 1011, 77, 867, 311, 'A M'],
+        [22, 'Tova Pilot 49 Gold Octagon', 238, 1, 1987, 92, 838, 289, 'M'],
+        [23, 'Ines Pilot 56 Rose Gold Fade', 228, 1, 2958, 99, 838, 291, 'R M'],
+        [24, 'Calder Pilot 54 Black Browline', 218, 1, 56, 521, 853, 294, 'M'],
+        [25, 'Mara Pilot 52 Steel Shield', 208, 1, 1014, 530, 874, 301, 'M'],
+        [26, 'Vela Pilot 50 Silver Octagon Fade', 198, 1, 1987, 533, 866, 304, 'A M'],
+        [27, 'Orla Pilot 48 Mirror Shield', 188, 1, 2950, 545, 850, 290, 'M'],
+        [28, 'Nimo Pilot 55 Gold Green', 178, 1, 44, 936, 882, 328, 'A M'],
+        [29, 'Seren Pilot 53 Gunmetal Fade', 168, 1, 990, 947, 893, 313, 'A M'],
+        [30, 'Arlo Pilot 51 Gold Round Green', 158, 1, 1992, 954, 849, 305, 'R M'],
+        [31, 'Juno Pilot 49 Steel Rectangle', 148, 1, 2950, 984, 850, 266, 'A M'],
+        [32, 'Kite Pilot 56 Black Hexagon', 138, 1, 52, 1396, 852, 285, 'M'],
+        [33, 'Lumen Pilot 54 Silver Mirror', 128, 1, 1006, 1377, 865, 309, 'A M'],
+        [34, 'Rhea Pilot 52 Havana Browline', 118, 1, 1967, 1386, 859, 295, 'M'],
+        [35, 'Tova Pilot 50 Gunmetal Blue', 108, 1, 2960, 1390, 838, 295, 'R A M'],
+        [36, 'Ines Pilot 48 Gold Shield Fade', 98, 1, 54, 1781, 853, 303, 'M'],
+        [37, 'Calder Pilot 55 Gold Hexagon Fade', 88, 1, 1008, 1787, 874, 306, 'M'],
+        [38, 'Mara Pilot 53 Gunmetal Pilot Blue', 78, 1, 1987, 1793, 842, 296, 'A M'],
+        [39, 'Vela Pilot 51 Silver Oval Smoke', 258, 1, 2949, 1809, 851, 257, 'R A M'],
+        [40, 'Orla Frame 49 Black Square', 248, 2, 66, 77, 831, 331, 'C'],
+        [41, 'Nimo Frame 56 Havana Slim', 238, 2, 1013, 135, 850, 249, 'C'],
+        [42, 'Seren Frame 54 Steel Blue Square', 228, 2, 1988, 87, 840, 319, 'C'],
+        [43, 'Arlo Frame 52 Tortoise Oversize', 218, 2, 2971, 64, 816, 356, 'C'],
+        [44, 'Juno Frame 50 Black Cat-Eye', 208, 2, 64, 476, 840, 344, 'C'],
+        [45, 'Kite Frame 48 Ivory Cat-Eye', 198, 2, 1023, 501, 839, 322, 'C'],
+        [46, 'Lumen Frame 55 Olive Cat-Eye', 188, 2, 1991, 501, 837, 336, 'C'],
+        [47, 'Rhea Frame 53 Wine Butterfly', 178, 2, 2963, 488, 821, 356, 'C'],
+        [48, 'Tova Frame 51 Black Two-Tone', 168, 2, 62, 902, 838, 323, 'C'],
+        [49, 'Ines Frame 49 Crystal Square', 158, 2, 1023, 903, 841, 338, 'C'],
+        [50, 'Calder Frame 56 Havana Square', 148, 2, 1984, 908, 847, 327, 'C'],
+        [51, 'Mara Frame 54 Slate Rectangle', 138, 2, 2950, 934, 839, 282, 'C'],
+        [52, 'Vela Frame 52 Ivory Square', 128, 2, 68, 1305, 834, 338, 'C'],
+        [53, 'Orla Frame 50 Crystal Cat-Eye', 118, 2, 1027, 1330, 833, 321, 'C'],
+        [54, 'Nimo Frame 48 Black Bold', 108, 2, 1986, 1303, 847, 348, 'C'],
+        [55, 'Seren Frame 55 Tortoise Cat-Eye', 98, 2, 2955, 1311, 839, 345, 'C'],
+        [56, 'Arlo Frame 53 Olive Square', 88, 2, 55, 1723, 848, 336, 'C'],
+        [57, 'Juno Frame 51 Wine Rectangle', 78, 2, 1018, 1745, 852, 316, 'C'],
+        [58, 'Kite Frame 49 Ivory Two-Tone', 258, 2, 1986, 1718, 846, 352, 'C'],
+        [59, 'Lumen Frame 56 Champagne Crystal', 248, 2, 2961, 1723, 832, 362, 'C'],
+        [60, 'Rhea Edit 54 Ice Mirror Shield', 238, 3, 85, 66, 797, 359, ''],
+        [61, 'Tova Edit 52 Black Sport Wrap', 228, 3, 1037, 94, 806, 288, ''],
+        [62, 'Ines Edit 50 Navy Square', 218, 3, 2000, 87, 799, 330, 'C'],
+        [63, 'Calder Edit 48 Silver Oval', 208, 3, 2950, 113, 822, 286, 'R M'],
+        [64, 'Mara Edit 55 Black Clubline', 198, 3, 68, 502, 821, 326, 'C'],
+        [65, 'Vela Edit 53 White Ice Shield', 188, 3, 1039, 484, 810, 356, ''],
+        [66, 'Orla Edit 51 Tortoise Block', 178, 3, 1987, 494, 817, 344, 'C'],
+        [67, 'Nimo Edit 49 Amber Rimless', 168, 3, 2949, 511, 824, 313, 'M'],
+        [68, 'Seren Edit 56 Graphite Shield', 158, 3, 77, 914, 811, 342, ''],
+        [69, 'Arlo Edit 54 Grey Ice Sport', 148, 3, 1035, 951, 815, 287, ''],
+        [70, 'Juno Edit 52 Black Butterfly', 138, 3, 1996, 915, 804, 354, 'C'],
+        [71, 'Kite Edit 50 Black Green Shield', 128, 3, 2953, 912, 820, 362, ''],
+        [72, 'Lumen Edit 48 Blue Oval', 118, 3, 57, 1339, 840, 331, 'R C'],
+        [73, 'Rhea Edit 55 Gunmetal Half-Rim', 108, 3, 1034, 1351, 816, 304, 'M'],
+        [74, 'Tova Edit 53 White Fire Shield', 98, 3, 2002, 1339, 801, 352, ''],
+        [75, 'Ines Edit 51 Matte Grey Square', 88, 3, 2951, 1367, 825, 320, 'C'],
+        [76, 'Calder Edit 49 Tortoise Kitten', 78, 3, 67, 1744, 829, 324, 'C'],
+        [77, 'Mara Edit 56 Graphite Mirror', 258, 3, 1031, 1748, 821, 335, ''],
+        [78, 'Vela Edit 54 Silver Ice Pilot', 248, 3, 2000, 1769, 794, 319, 'A M'],
+        [79, 'Orla Edit 52 Sand Square', 238, 3, 2957, 1765, 817, 331, 'C'],
+      ];
+
+      const PRODUCTS = RAW_PRODUCTS.map(([id, name, price, sheet, x, y, w, h, tags]) => {
+        const set = new Set(tags.split(' ').filter(Boolean));
+        return {
+          id,
+          name,
+          price,
+          sheet,
+          x,
+          y,
+          w,
+          h,
+          round: set.has('R'),
+          aviator: set.has('A'),
+          metal: set.has('M'),
+          acetate: set.has('C'),
+          under150: price < 150,
+        };
+      });
+
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const mod = (a, m) => ((a % m) + m) % m;
+      const smoothstep = (t) => {
+        const x = clamp(t, 0, 1);
+        return x * x * (3 - 2 * x);
+      };
+      const easeInOutCubic = (t) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      function damp(current, target, smoothTime, dt) {
+        if (dt <= 0) return current;
+        const w = 2 / Math.max(0.0001, smoothTime);
+        const x = w * dt;
+        const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+        return target + (current - target) * e;
+      }
+
+      function hash2(x, y) {
+        const v = Math.sin(127.1 * x + 311.7 * y) * 43758.5453;
+        return v - Math.floor(v);
+      }
+
+      function valueNoise(x, y) {
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const fx = x - ix;
+        const fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uy = fy * fy * (3 - 2 * fy);
+        const a = hash2(ix, iy);
+        const b = hash2(ix + 1, iy);
+        const c = hash2(ix, iy + 1);
+        const d = hash2(ix + 1, iy + 1);
+        return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+      }
+
+      function contourField(px, py) {
+        const x = px / 380 + 3.2;
+        const y = py / 380 + 1.7;
+        return (
+          valueNoise(x, y) * 0.62 +
+          valueNoise(2.1 * x + 7, 2.1 * y + 3) * 0.28 +
+          valueNoise(4.3 * x + 1, 4.3 * y + 9) * 0.1
+        );
+      }
+
+      const bgCanvas = document.getElementById('bg');
+      const bgCtx = bgCanvas.getContext('2d');
+      const glCanvas = document.getElementById('gl');
+      const shadowEl = document.getElementById('shadow');
+      const pillEl = document.getElementById('pill');
+      const flatBtn = document.getElementById('flatBtn');
+      const minusEl = document.getElementById('minus');
+      const focusEl = document.getElementById('focus');
+      const focusNameEl = focusEl.querySelector('.name');
+      const focusPriceEl = focusEl.querySelector('.price');
+      const focusBuyEl = focusEl.querySelector('.buy');
+      const hoverTagEl = document.getElementById('hoverTag');
+      const hoverNameEl = hoverTagEl.querySelector('.ht-name');
+      const hoverPriceEl = hoverTagEl.querySelector('.ht-price');
+      const closeEl = document.getElementById('close');
+
+      let VW = window.innerWidth;
+      let VH = window.innerHeight;
+      let Rs = 300;
+      let cy = 0;
+      let s0 = 90;
+      let sp = 300;
+      let rowSp = 200;
+      let fwBase = 360;
+      let fs = 56;
+
+      function drawContours() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        bgCanvas.width = Math.round(VW * dpr);
+        bgCanvas.height = Math.round(VH * dpr);
+        bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        bgCtx.fillStyle = '#E4E8EC';
+        bgCtx.fillRect(0, 0, VW, VH);
+
+        const step = 6;
+        const cols = Math.ceil(VW / step) + 1;
+        const rows = Math.ceil(VH / step) + 1;
+        const field = new Float32Array(cols * rows);
+
+        for (let gy = 0; gy < rows; gy++) {
+          const py = gy * step;
+          const rowOff = gy * cols;
+          for (let gx = 0; gx < cols; gx++) {
+            field[rowOff + gx] = contourField(gx * step, py);
+          }
+        }
+
+        bgCtx.beginPath();
+        for (let iso = 0.18; iso <= 0.9001; iso += 0.045) {
+          for (let gy = 0; gy < rows - 1; gy++) {
+            const py0 = gy * step;
+            const py1 = py0 + step;
+            const r0 = gy * cols;
+            const r1 = r0 + cols;
+            for (let gx = 0; gx < cols - 1; gx++) {
+              const v0 = field[r0 + gx];
+              const v1 = field[r0 + gx + 1];
+              const v2 = field[r1 + gx + 1];
+              const v3 = field[r1 + gx];
+
+              let mask = 0;
+              if (v0 >= iso) mask |= 8;
+              if (v1 >= iso) mask |= 4;
+              if (v2 >= iso) mask |= 2;
+              if (v3 >= iso) mask |= 1;
+              if (mask === 0 || mask === 15) continue;
+
+              const px0 = gx * step;
+              const px1 = px0 + step;
+
+              const topX = () => px0 + (step * (iso - v0)) / (v1 - v0 || 1e-6);
+              const rightY = () => py0 + (step * (iso - v1)) / (v2 - v1 || 1e-6);
+              const botX = () => px0 + (step * (iso - v3)) / (v2 - v3 || 1e-6);
+              const leftY = () => py0 + (step * (iso - v0)) / (v3 - v0 || 1e-6);
+
+              const seg = (x1, y1, x2, y2) => {
+                bgCtx.moveTo(x1, y1);
+                bgCtx.lineTo(x2, y2);
+              };
+
+              switch (mask) {
+                case 1:
+                case 14:
+                  seg(px0, leftY(), botX(), py1);
+                  break;
+                case 2:
+                case 13:
+                  seg(botX(), py1, px1, rightY());
+                  break;
+                case 3:
+                case 12:
+                  seg(px0, leftY(), px1, rightY());
+                  break;
+                case 4:
+                case 11:
+                  seg(topX(), py0, px1, rightY());
+                  break;
+                case 5: {
+                  const center = 0.25 * (v0 + v1 + v2 + v3);
+                  if (center >= iso) {
+                    seg(px0, leftY(), topX(), py0);
+                    seg(botX(), py1, px1, rightY());
+                  } else {
+                    seg(px0, leftY(), botX(), py1);
+                    seg(topX(), py0, px1, rightY());
+                  }
+                  break;
+                }
+                case 6:
+                case 9:
+                  seg(topX(), py0, botX(), py1);
+                  break;
+                case 7:
+                case 8:
+                  seg(px0, leftY(), topX(), py0);
+                  break;
+                case 10: {
+                  const center = 0.25 * (v0 + v1 + v2 + v3);
+                  if (center >= iso) {
+                    seg(px0, leftY(), botX(), py1);
+                    seg(topX(), py0, px1, rightY());
+                  } else {
+                    seg(px0, leftY(), topX(), py0);
+                    seg(botX(), py1, px1, rightY());
+                  }
+                  break;
+                }
+              }
+            }
+          }
+        }
+        bgCtx.strokeStyle = 'rgba(194, 200, 206, 0.42)';
+        bgCtx.lineWidth = 0.7;
+        bgCtx.stroke();
+      }
+
+      // Three.js scene setup
+      const renderer = new THREE.WebGLRenderer({
+        canvas: glCanvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setClearColor(0x000000, 0);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, VW / VH, 10, 10000);
+
+      function updateLayout() {
+        VW = window.innerWidth;
+        VH = window.innerHeight;
+
+        const isPhone = VW < 700;
+        const isTablet = VW >= 700 && VW < 1100;
+
+        Rs = isPhone ? Math.min(VW * 0.44, VH * 0.3) : Math.min(VW * 0.36, VH * 0.37);
+        cy = -0.02 * VH;
+        s0 = 0.3 * Rs;
+
+        sp = isPhone ? VW / 2.35 : isTablet ? VW / 3.5 : VW / 4.6;
+        rowSp = Math.max(0.29 * VH, 0.62 * sp);
+        fwBase = isPhone
+          ? Math.min(0.78 * VW, 360)
+          : isTablet
+          ? 0.45 * VW
+          : Math.min(0.27 * VW, 420);
+        fs = Math.min(0.2 * Rs, (0.84 * VW) / 11);
+
+        camera.aspect = VW / VH;
+        camera.position.set(0, 0, (VH / 2) / Math.tan((35 * Math.PI) / 360));
+        camera.updateProjectionMatrix();
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(VW, VH, false);
+
+        shadowEl.style.width = `${1.5 * Rs}px`;
+        shadowEl.style.top = `${VH / 2 - cy + 1.02 * Rs}px`;
+
+        drawContours();
+      }
+
+      updateLayout();
+
+      // Load 4 sprite sheets
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin('anonymous');
+
+      let texturesReady = false;
+      const productTextures = new Array(PRODUCTS.length);
+
+      Promise.all(
+        SHEET_URLS.map(
+          (url) =>
+            new Promise((resolve, reject) => {
+              loader.load(
+                url,
+                (tex) => {
+                  tex.colorSpace = THREE.SRGBColorSpace;
+                  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+                  tex.minFilter = THREE.LinearMipmapLinearFilter;
+                  tex.magFilter = THREE.LinearFilter;
+                  tex.generateMipmaps = true;
+                  resolve(tex);
+                },
+                undefined,
+                reject
+              );
+            })
+        )
+      )
+        .then((sheets) => {
+          for (let i = 0; i < PRODUCTS.length; i++) {
+            const p = PRODUCTS[i];
+            const t = sheets[p.sheet].clone();
+            t.colorSpace = THREE.SRGBColorSpace;
+            t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+            t.minFilter = THREE.LinearMipmapLinearFilter;
+            t.magFilter = THREE.LinearFilter;
+            t.repeat.set(p.w / 3840, p.h / 2160);
+            t.offset.set(p.x / 3840, 1 - (p.y + p.h) / 2160);
+            t.version = 1;
+            productTextures[p.id] = t;
+          }
+          texturesReady = true;
+        })
+        .catch(() => {
+          // Keep page clean on network failure
+        });
+
+      // Mesh pool
+      const POOL_SIZE = 260;
+      const planeGeo = new THREE.PlaneGeometry(1, 1);
+      const meshPool = [];
+      for (let i = 0; i < POOL_SIZE; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+        });
+        const m = new THREE.Mesh(planeGeo, mat);
+        m.visible = false;
+        scene.add(m);
+        meshPool.push(m);
+      }
+
+      // Filter & lattice set state
+      let filterState = {
+        round: false,
+        aviator: false,
+        under150: false,
+        material: 'all',
+      };
+
+      function getFilteredProducts(f) {
+        return PRODUCTS.filter((p) => {
+          if (f.round && !p.round) return false;
+          if (f.aviator && !p.aviator) return false;
+          if (f.under150 && !p.under150) return false;
+          if (f.material === 'acetate' && !p.acetate) return false;
+          if (f.material === 'metal' && !p.metal) return false;
+          return true;
+        });
+      }
+
+      function buildLatticeSet(list) {
+        const sorted = [...list].sort((a, b) => hash2(a.id, 17) - hash2(b.id, 17));
+        const n = sorted.length;
+        const C = Math.max(1, Math.round(Math.sqrt(1.25 * n)));
+        const R = Math.ceil(n / C);
+        return { items: sorted, n, C, R };
+      }
+
+      let activeSet = buildLatticeSet(PRODUCTS);
+
+      function cellProduct(i, j) {
+        const { items, n, C, R } = activeSet;
+        const idx = (mod(j, R) * C + mod(i, C)) % n;
+        return items[idx];
+      }
+
+      // Filter transition animation
+      let filterPhase = 'idle'; // 'idle' | 'out' | 'in'
+      let filterT = 0;
+      let pendingFilter = null;
+      let filterFade = 1;
+
+      function syncFilterButtons() {
+        pillEl.querySelectorAll('.toggle').forEach((btn) => {
+          const key = btn.dataset.filter;
+          btn.classList.toggle('on', Boolean(filterState[key]));
+        });
+        pillEl.querySelectorAll('.seg button').forEach((btn) => {
+          btn.classList.toggle('on', btn.dataset.mat === filterState.material);
+        });
+      }
+
+      function applyFilterClick(nextState) {
+        let candidate = { ...nextState };
+        let list = getFilteredProducts(candidate);
+        if (list.length === 0 && candidate.material !== 'all') {
+          candidate.material = 'all';
+          list = getFilteredProducts(candidate);
+        }
+        if (list.length === 0) return;
+
+        const same =
+          candidate.round === filterState.round &&
+          candidate.aviator === filterState.aviator &&
+          candidate.under150 === filterState.under150 &&
+          candidate.material === filterState.material;
+        if (same && !pendingFilter) return;
+
+        pendingFilter = candidate;
+        filterState = candidate;
+        syncFilterButtons();
+
+        if (filterPhase === 'idle') {
+          filterPhase = 'out';
+          filterT = 0;
+        }
+      }
+
+      pillEl.addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('.toggle');
+        if (toggleBtn) {
+          const key = toggleBtn.dataset.filter;
+          applyFilterClick({ ...filterState, [key]: !filterState[key] });
+          return;
+        }
+        const matBtn = e.target.closest('.seg button');
+        if (matBtn) {
+          const mat = matBtn.dataset.mat;
+          applyFilterClick({ ...filterState, material: mat });
+          return;
+        }
+      });
+
+      // Flat layout toggle
+      let flatOn = false;
+      let flat = 0;
+
+      flatBtn.addEventListener('click', () => {
+        flatOn = !flatOn;
+        flatBtn.classList.toggle('on', flatOn);
+      });
+
+      // Lenis & scroll / section state
+      const lenis = new window.Lenis({
+        lerp: 0.085,
+        smoothWheel: true,
+        syncTouch: false,
+      });
+
+      let parked = false;
+      let progTarget = null;
+      let snapTimer = null;
+
+      let zoom = 0;
+      let focus = 0;
+      let intro = 0;
+
+      let panX = 0;
+      let panY = 0;
+      let panTargetX = 0;
+      let panTargetY = 0;
+
+      let hoverOffX = 0;
+      let hoverOffY = 0;
+
+      let focusCell = null; // { i, j, product }
+      let hoveredSlot = null;
+      let hoverTagAlpha = 0;
+      let hoverTagSlot = null;
+
+      function updateCanvasClasses() {
+        glCanvas.classList.toggle('free', parked);
+      }
+
+      function goToSection(secIndex, duration) {
+        clearTimeout(snapTimer);
+        parked = false;
+        updateCanvasClasses();
+        progTarget = secIndex;
+        if (secIndex !== 2) {
+          focusBuyEl.textContent = 'Buy Now';
+        }
+        lenis.start();
+        lenis.scrollTo(secIndex * VH, {
+          duration,
+          easing: easeInOutCubic,
+          force: true,
+          onComplete: () => {
+            if (progTarget !== secIndex) return;
+            progTarget = null;
+            if (secIndex === 1) {
+              parked = true;
+              updateCanvasClasses();
+              lenis.stop();
+            }
+          },
+        });
+      }
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (!parked && progTarget === null) scheduleSnap();
+        },
+        { passive: true }
+      );
+
+      minusEl.addEventListener('click', () => {
+        if (parseFloat(minusEl.style.opacity || '0') > 0.5) {
+          goToSection(0, 0.9);
+        }
+      });
+
+      closeEl.addEventListener('click', () => {
+        if (parseFloat(closeEl.style.opacity || '0') > 0.5) {
+          goToSection(1, 0.7);
+        }
+      });
+
+      let buyResetTimer = null;
+      focusBuyEl.addEventListener('click', () => {
+        if (parseFloat(focusEl.style.opacity || '0') <= 0.5) return;
+        focusBuyEl.textContent = 'Added';
+        clearTimeout(buyResetTimer);
+        buyResetTimer = setTimeout(() => {
+          focusBuyEl.textContent = 'Buy Now';
+        }, 1600);
+      });
+
+      function scheduleSnap() {
+        clearTimeout(snapTimer);
+        snapTimer = setTimeout(() => {
+          if (parked || progTarget !== null) return;
+          const s = lenis.scroll / VH;
+          const nearest = clamp(Math.round(s), 0, 2);
+          if (Math.abs(s - nearest) > 0.005) {
+            goToSection(nearest, 0.55);
+          } else if (nearest === 1) {
+            parked = true;
+            updateCanvasClasses();
+            lenis.stop();
+          }
+        }, 220);
+      }
+
+      // Pointer & cursor tracking
+      let pointerInside = false;
+      let cursorScreenX = VW / 2;
+      let cursorScreenY = VH / 2;
+      let dampedCursorX = VW / 2;
+      let dampedCursorY = VH / 2;
+      let cursorPresence = 0;
+
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragLastX = 0;
+      let dragLastY = 0;
+      let dragDist = 0;
+      let dragHistory = [];
+      let activePointerId = null;
+
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        pointerInside = true;
+        cursorScreenX = e.clientX;
+        cursorScreenY = e.clientY;
+      });
+
+      document.addEventListener('mouseleave', () => {
+        pointerInside = false;
+      });
+
+      window.addEventListener('blur', () => {
+        pointerInside = false;
+      });
+
+      // Drawn slots buffer for hit testing
+      let drawnSlots = [];
+
+      function hitTest(clientX, clientY) {
+        const wx = clientX - VW / 2;
+        const wy = VH / 2 - clientY;
+        let best = null;
+        let bestOrder = -Infinity;
+        for (let k = 0; k < drawnSlots.length; k++) {
+          const slot = drawnSlots[k];
+          if (slot.alpha <= 0.05) continue;
+          if (
+            Math.abs(wx - slot.px) <= slot.pw * 0.5 &&
+            Math.abs(wy - slot.py) <= slot.ph * 0.5
+          ) {
+            if (slot.renderOrder > bestOrder) {
+              bestOrder = slot.renderOrder;
+              best = slot;
+            }
+          }
+        }
+        return best;
+      }
+
+      glCanvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType !== 'touch') return;
+        if (e.pointerType !== 'touch') {
+          pointerInside = true;
+          cursorScreenX = e.clientX;
+          cursorScreenY = e.clientY;
+        }
+        activePointerId = e.pointerId;
+        glCanvas.setPointerCapture(e.pointerId);
+        isDragging = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragLastX = e.clientX;
+        dragLastY = e.clientY;
+        dragDist = 0;
+        dragHistory = [{ t: performance.now(), x: e.clientX, y: e.clientY }];
+        glCanvas.classList.add('drag');
+      });
+
+      glCanvas.addEventListener('pointermove', (e) => {
+        if (!isDragging || e.pointerId !== activePointerId) return;
+        const dx = e.clientX - dragLastX;
+        const dy = e.clientY - dragLastY;
+        dragLastX = e.clientX;
+        dragLastY = e.clientY;
+        dragDist += Math.hypot(dx, dy);
+
+        const now = performance.now();
+        dragHistory.push({ t: now, x: e.clientX, y: e.clientY });
+        while (dragHistory.length > 2 && now - dragHistory[0].t > 90) {
+          dragHistory.shift();
+        }
+
+        const inFocusState = focus > 0.5 || lenis.scroll / VH > 1.5;
+        if (inFocusState || flatOn) return;
+
+        if (parked || zoom > 0.5) {
+          panX += dx / sp;
+          panY += dy / rowSp;
+          panTargetX = panX;
+          panTargetY = panY;
+        } else {
+          panX += dx / s0;
+          panY += dy / (0.72 * s0);
+          panTargetX = panX;
+          panTargetY = panY;
+        }
+      });
+
+      function endDrag(e) {
+        if (!isDragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+        const wasClick = dragDist < 6;
+        isDragging = false;
+        activePointerId = null;
+        glCanvas.classList.remove('drag');
+
+        const s = lenis.scroll / VH;
+        const inFocusState = focus > 0.5 || s > 1.5;
+
+        if (!wasClick && (parked || zoom > 0.5) && !inFocusState && !flatOn && dragHistory.length >= 2) {
+          const first = dragHistory[0];
+          const last = dragHistory[dragHistory.length - 1];
+          const dtSec = (last.t - first.t) / 1000;
+          if (dtSec > 0.005) {
+            const vx = clamp((last.x - first.x) / dtSec, -2400, 2400);
+            const vy = clamp((last.y - first.y) / dtSec, -2400, 2400);
+            panTargetX += (vx * 0.22) / sp;
+            panTargetY += (vy * 0.22) / rowSp;
+          }
+        }
+
+        if (wasClick) {
+          const hit = hitTest(e.clientX, e.clientY);
+          if (inFocusState) {
+            if (hit && (!focusCell || hit.i !== focusCell.i || hit.j !== focusCell.j)) {
+              focusCell = { i: hit.i, j: hit.j, product: hit.product };
+              panTargetX = -hit.i;
+              panTargetY = -hit.j;
+              focusBuyEl.textContent = 'Buy Now';
+            } else if (!hit) {
+              goToSection(1, 0.7);
+            }
+          } else if (hit) {
+            const fromGrid = zoom >= 0.5 || parked;
+            focusCell = { i: hit.i, j: hit.j, product: hit.product };
+            panTargetX = -hit.i;
+            panTargetY = -hit.j;
+            if (flatOn) {
+              flatOn = false;
+              flatBtn.classList.remove('on');
+            }
+            goToSection(2, fromGrid ? 0.7 : 1.05);
+          }
+        }
+      }
+
+      glCanvas.addEventListener('pointerup', endDrag);
+      glCanvas.addEventListener('pointercancel', endDrag);
+
+      // Wheel handling (grid pan + pinch-out + snap scheduling)
+      window.addEventListener(
+        'wheel',
+        (e) => {
+          if (parked) {
+            if (e.ctrlKey && e.deltaY > 4) {
+              e.preventDefault();
+              goToSection(0, 0.9);
+              return;
+            }
+            e.preventDefault();
+            let dx = e.deltaX;
+            let dy = e.deltaY;
+            if (e.deltaMode === 1) {
+              dx *= 32;
+              dy *= 32;
+            } else if (e.deltaMode === 2) {
+              dx *= VH;
+              dy *= VH;
+            }
+            if (e.shiftKey && dx === 0) {
+              dx = dy;
+              dy = 0;
+            }
+            panTargetX -= dx / sp;
+            panTargetY -= dy / rowSp;
+          } else {
+            scheduleSnap();
+          }
+        },
+        { passive: false }
+      );
+
+      // Keyboard controls
+      window.addEventListener('keydown', (e) => {
+        const s = lenis.scroll / VH;
+        const inFocusState = focus > 0.5 || s > 1.5;
+
+        if (e.key === 'Escape') {
+          if (inFocusState) {
+            goToSection(1, 0.7);
+          } else if (parked || zoom > 0.5) {
+            goToSection(0, 0.9);
+          }
+          return;
+        }
+
+        if (parked && !inFocusState) {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            panTargetX -= 1;
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            panTargetX += 1;
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            panTargetY -= 1;
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            panTargetY += 1;
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        const prevSec = parked ? 1 : clamp(Math.round(lenis.scroll / VH), 0, 2);
+        updateLayout();
+        if (parked) {
+          lenis.start();
+          lenis.scrollTo(VH, { immediate: true, force: true });
+          lenis.stop();
+        } else if (prevSec === 2) {
+          lenis.scrollTo(2 * VH, { immediate: true, force: true });
+        }
+      });
+
+      // Main animation loop
+      let lastNow = performance.now();
+      let prevScrollSection = 0;
+
+      function tick(now) {
+        lenis.raf(now);
+
+        const dt = Math.min((now - lastNow) / 1000, 0.05);
+        lastNow = now;
+
+        // Intro fade in once all 4 textures have loaded
+        if (texturesReady) {
+          intro = damp(intro, 1, 0.45, dt);
+        }
+
+        // Scroll -> section state
+        const s = clamp(lenis.scroll / VH, 0, 2);
+
+        // Park automatically when arriving cleanly at section 2 from section 1 or 3
+        if (!parked && progTarget === null && texturesReady) {
+          const nearSec2 = Math.abs(s - 1) < 0.012 && Math.abs(lenis.velocity || 0) < 0.4;
+          if (nearSec2 && (prevScrollSection < 0.99 || prevScrollSection > 1.01)) {
+            lenis.scrollTo(VH, { immediate: true, force: true });
+            parked = true;
+            updateCanvasClasses();
+            lenis.stop();
+          }
+        }
+        prevScrollSection = s;
+
+        const zoomTarget = clamp(s, 0, 1);
+        const focusTarget = clamp(s - 1, 0, 1);
+
+        // If entering section 3 via scroll without a click, lock onto nearest center cell
+        if (focusTarget > 0.15 && !focusCell) {
+          const ci = Math.round(-panTargetX);
+          const cj = Math.round(-panTargetY);
+          focusCell = { i: ci, j: cj, product: cellProduct(ci, cj) };
+          panTargetX = -ci;
+          panTargetY = -cj;
+        }
+        if (focusTarget < 0.05 && focus < 0.05 && s < 1.1) {
+          focusCell = null;
+        }
+
+        zoom = damp(zoom, zoomTarget, 0.16, dt);
+        focus = damp(focus, focusTarget, 0.16, dt);
+        flat = damp(flat, flatOn ? 1 : 0, 0.3, dt);
+
+        // Cursor smoothing & presence
+        const presenceTarget =
+          pointerInside && !isDragging && focusTarget < 0.5 ? 1 : 0;
+        cursorPresence = damp(cursorPresence, presenceTarget, 0.25, dt);
+        dampedCursorX = damp(dampedCursorX, cursorScreenX, 0.1, dt);
+        dampedCursorY = damp(dampedCursorY, cursorScreenY, 0.1, dt);
+
+        // Rim turning on sphere
+        const lensCenterScreenY = VH / 2 - cy;
+        const mx = (dampedCursorX - VW / 2) / Rs;
+        const my = (dampedCursorY - lensCenterScreenY) / Rs;
+        const mr = Math.hypot(mx, my);
+        const rimW =
+          smoothstep((mr - 0.85) / 0.3) * clamp((1.45 - mr) / 0.25, 0, 1);
+        const hoverGate =
+          cursorPresence * (1 - zoom) * (1 - focus) * (1 - flat);
+        const hoverTargetX = -mx * 2.4 * rimW * hoverGate;
+        const hoverTargetY = -my * 2.4 * rimW * hoverGate;
+        hoverOffX = damp(hoverOffX, hoverTargetX, 0.55, dt);
+        hoverOffY = damp(hoverOffY, hoverTargetY, 0.55, dt);
+
+        // Slow idle turn on sphere
+        const idleGate =
+          (1 - zoom) * (1 - flat) * (1 - focus) * (isDragging ? 0 : 1);
+        if (texturesReady && idleGate > 0.001) {
+          const idleDelta = dt * 0.06 * (1 - cursorPresence) * idleGate;
+          panX += idleDelta;
+          panTargetX += idleDelta;
+          panY += idleDelta;
+          panTargetY += idleDelta;
+        }
+
+        // Smooth pan damping
+        if (!isDragging) {
+          panX = damp(panX, panTargetX, 0.28, dt);
+          panY = damp(panY, panTargetY, 0.28, dt);
+        }
+
+        // Filter phase update
+        if (filterPhase === 'out') {
+          filterT += dt / 0.45;
+          const t = clamp(filterT, 0, 1);
+          filterFade = 1 - smoothstep(clamp(1.1 * t, 0, 1));
+          if (filterT >= 1) {
+            activeSet = buildLatticeSet(getFilteredProducts(pendingFilter));
+            pendingFilter = null;
+            if (focusCell) {
+              focusCell = {
+                i: focusCell.i,
+                j: focusCell.j,
+                product: cellProduct(focusCell.i, focusCell.j),
+              };
+            }
+            filterPhase = 'in';
+            filterT = 0;
+            filterFade = 0;
+          }
+        } else if (filterPhase === 'in') {
+          filterT += dt / 0.4;
+          const t = clamp(filterT, 0, 1);
+          filterFade = smoothstep(t);
+          if (filterT >= 1) {
+            filterPhase = 'idle';
+            filterFade = 1;
+          }
+        } else {
+          filterFade = 1;
+        }
+
+        // UI overlays update
+        const homeVis = clamp(1 - 3 * zoom, 0, 1);
+        const pillOpacity = homeVis * intro;
+        pillEl.style.opacity = pillOpacity.toFixed(4);
+        pillEl.style.setProperty('--pill-y', `${(-(1 - homeVis) * 8).toFixed(2)}px`);
+        pillEl.style.pointerEvents = homeVis > 0.5 && intro > 0.5 ? 'auto' : 'none';
+
+        const shadowOpacity = homeVis * (1 - flat) * 0.9 * intro;
+        shadowEl.style.opacity = shadowOpacity.toFixed(4);
+
+        const minusOpacity =
+          clamp((zoom - 0.7) / 0.3, 0, 1) * clamp(1 - 3 * focus, 0, 1) * intro;
+        minusEl.style.opacity = minusOpacity.toFixed(4);
+        minusEl.style.pointerEvents = minusOpacity > 0.5 ? 'auto' : 'none';
+
+        // Reset pool meshes
+        for (let i = 0; i < POOL_SIZE; i++) {
+          meshPool[i].visible = false;
+        }
+        drawnSlots = [];
+
+        if (texturesReady) {
+          const ez = easeInOutCubic(zoom);
+          const ef = easeInOutCubic(focus);
+
+          const ox = panX + hoverOffX;
+          const oy = panY + hoverOffY;
+
+          // Determine cell bounds to evaluate
+          const lensCols = Math.ceil((1.65 * Rs) / s0) + 3;
+          const lensRows = Math.ceil((1.65 * Rs) / (0.72 * s0)) + 3;
+          const gridCols = Math.ceil((VW * 0.5 + sp) / sp) + 2;
+          const gridRows = Math.ceil((VH * 0.5 + rowSp) / rowSp) + 2;
+
+          const halfCols = Math.max(lensCols, gridCols);
+          const halfRows = Math.max(lensRows, gridRows);
+
+          const minI = Math.floor(-ox) - halfCols;
+          const maxI = Math.ceil(-ox) + halfCols;
+          const minJ = Math.floor(-oy) - halfRows;
+          const maxJ = Math.ceil(-oy) + halfRows;
+
+          // Flat block tile coordinates
+          const { n, C, R } = activeSet;
+          const flatTx = Math.round((-ox - (C - 1) / 2) / C);
+          const flatTy = Math.round((-oy - (R - 1) / 2) / R);
+
+          // Cursor in world coordinates
+          const cursorWorldX = dampedCursorX - VW / 2;
+          const cursorWorldY = VH / 2 - dampedCursorY;
+          const R0 = lerp(1.25 * s0, 0.55 * sp, zoom);
+          const amp = lerp(0.55, 0.16, zoom);
+
+          // Focused pair metrics for occlusion fade
+          const focusP = focusCell ? focusCell.product : null;
+          const focusFw = focusP ? fwBase * (focusP.w / 850) : 0;
+          const focusAspect = focusP ? focusP.h / focusP.w : 0.4;
+          const focusY = 0.05 * VH;
+
+          const scatterEase =
+            filterPhase === 'out' ? easeInOutCubic(clamp(filterT, 0, 1)) : 0;
+
+          let poolIdx = 0;
+
+          for (let j = minJ; j <= maxJ; j++) {
+            const v = j + oy;
+            for (let i = minI; i <= maxI; i++) {
+              const u = i + ox;
+
+              // Lens coordinates
+              const ax = u * s0;
+              const ay = v * s0 * 0.72;
+              const d = Math.hypot(ax, ay);
+              const theta = d / Rs;
+
+              // Grid coordinates
+              const gx = u * sp;
+              const gy = -v * rowSp + 0.02 * VH;
+
+              const inLens = theta <= 1.62;
+              const inGrid =
+                Math.abs(gx) <= VW * 0.5 + sp && Math.abs(gy) <= VH * 0.5 + rowSp;
+
+              // Flat tile check
+              const lc = i - flatTx * C;
+              const lr = j - flatTy * R;
+              const inFlatTile =
+                lc >= 0 && lc < C && lr >= 0 && lr < R && lr * C + lc < n;
+
+              const isFocusedCell =
+                focusCell !== null && i === focusCell.i && j === focusCell.j;
+
+              if (!inLens && !(zoom > 0.001 && inGrid) && !(flat > 0.001 && inFlatTile) && !isFocusedCell) {
+                continue;
+              }
+
+              // Compute lens properties
+              let lensX = ax;
+              let lensY = cy - ay;
+              let lensW = 0;
+              let lensHF = 1;
+              let lensAlpha = 0;
+              let lensZ = 0;
+
+              if (inLens) {
+                if (d < 1e-5) {
+                  lensX = 0;
+                  lensY = cy;
+                  lensW = 0.86 * s0;
+                  lensHF = 1;
+                } else {
+                  const sTheta = Math.sin(theta) / theta;
+                  const ux = ax / d;
+                  const uy = ay / d;
+                  const k = Math.max(0, Math.cos(theta)) / sTheta;
+                  lensX = ax * sTheta;
+                  lensY = cy - ay * sTheta;
+                  lensW = 0.86 * s0 * sTheta * (1 - (1 - k) * ux * ux);
+                  lensHF = sTheta * (1 - (1 - k) * uy * uy);
+                }
+                lensAlpha = clamp((1.5 - theta) / 0.32, 0, 1);
+                lensZ = Math.cos(Math.min(theta, 1.57)) * Rs;
+              }
+
+              // Apply flat layout morph to home (lens) state
+              if (flat > 0.001) {
+                if (inFlatTile) {
+                  const rowCount = lr === R - 1 ? n - (R - 1) * C : C;
+                  const fx = (lc - (rowCount - 1) / 2) * (1.22 * fs);
+                  const fy = -(lr - (R - 1) / 2) * (0.7 * fs);
+                  lensX = lerp(lensX, fx, flat);
+                  lensY = lerp(lensY, fy, flat);
+                  lensW = lerp(lensW, fs, flat);
+                  lensHF = lerp(lensHF, 1, flat);
+                  lensAlpha = lerp(lensAlpha, 1, flat);
+                } else {
+                  lensAlpha = lerp(lensAlpha, 0, flat);
+                }
+              }
+
+              // Grid properties
+              const gridW = 0.78 * sp;
+              const gridHF = 1;
+              const gridAlpha = inGrid ? 1 : 0;
+
+              // Interpolate lens -> grid
+              let px = lerp(lensX, gx, ez);
+              let py = lerp(lensY, gy, ez);
+              let slotW = lerp(lensW, gridW, ez);
+              let hf = lerp(lensHF, gridHF, ez);
+              let alpha = lerp(lensAlpha, gridAlpha, ez);
+
+              // Cursor magnifier (sphere and grid)
+              let g = 0;
+              if (cursorPresence > 0.001 && focus < 0.99) {
+                const cdx = px - cursorWorldX;
+                const cdy = py - cursorWorldY;
+                const r = Math.hypot(cdx, cdy);
+                g = Math.exp(-((r / R0) * (r / R0))) * cursorPresence * (1 - focus);
+                slotW *= 1 + amp * g;
+                px += cdx * amp * g * 0.55;
+                py += cdy * amp * g * 0.55;
+              }
+
+              const p = cellProduct(i, j);
+              let pw = slotW * (p.w / 850);
+
+              // Focus state
+              if (focus > 0.001 && focusCell) {
+                if (isFocusedCell) {
+                  const fw = fwBase * (p.w / 850);
+                  px = lerp(px, 0, ef);
+                  py = lerp(py, focusY, ef);
+                  pw = lerp(pw, fw, ef);
+                  hf = lerp(hf, 1, ef);
+                  alpha = lerp(alpha, 1, ef);
+                } else {
+                  alpha *= lerp(1, 0.25, focus);
+                  if (
+                    Math.abs(px) < 0.75 * focusFw &&
+                    Math.abs(py - focusY) < 0.9 * focusFw * focusAspect
+                  ) {
+                    alpha *= 1 - ef;
+                  }
+                }
+              }
+
+              // Filter scatter out
+              if (filterPhase === 'out') {
+                const odx = px;
+                const ody = py - cy;
+                const od = Math.hypot(odx, ody) || 1;
+                const push = Rs * (0.35 + 0.45 * hash2(i, j)) * scatterEase;
+                px += (odx / od) * push;
+                py += (ody / od) * push;
+              }
+
+              alpha *= intro * filterFade;
+              if (alpha <= 0.003) continue;
+              if (poolIdx >= POOL_SIZE) break;
+
+              const ph = pw * (p.h / p.w) * hf;
+              const order = isFocusedCell
+                ? 100000
+                : Math.round(10 * lensZ) + Math.round(5000 * g);
+
+              const mesh = meshPool[poolIdx++];
+              mesh.visible = true;
+              mesh.material.map = productTextures[p.id];
+              mesh.material.opacity = alpha;
+              mesh.position.set(px, py, 0);
+              mesh.scale.set(pw, ph, 1);
+              mesh.renderOrder = order;
+
+              drawnSlots.push({
+                i,
+                j,
+                product: p,
+                px,
+                py,
+                pw,
+                ph,
+                alpha,
+                renderOrder: order,
+              });
+            }
+            if (poolIdx >= POOL_SIZE) break;
+          }
+        }
+
+        // Hover hit-testing for cursor and hoverTag
+        if (pointerInside && !isDragging && texturesReady) {
+          hoveredSlot = hitTest(cursorScreenX, cursorScreenY);
+        } else {
+          hoveredSlot = null;
+        }
+        glCanvas.classList.toggle('hot', Boolean(hoveredSlot));
+
+        // Grid hover tag
+        const showHoverTag =
+          hoveredSlot !== null && zoom > 0.9 && focus < 0.05 && pointerInside && !isDragging;
+        if (showHoverTag) {
+          hoverTagSlot = hoveredSlot;
+        }
+        hoverTagAlpha = damp(hoverTagAlpha, showHoverTag ? 1 : 0, 0.09, dt);
+        if (hoverTagSlot && hoverTagAlpha > 0.005 && zoom > 0.85 && focus < 0.08) {
+          hoverNameEl.textContent = hoverTagSlot.product.name;
+          hoverPriceEl.textContent = `$${hoverTagSlot.product.price}`;
+          const tagX = VW / 2 + hoverTagSlot.px;
+          const tagY = VH / 2 - (hoverTagSlot.py - hoverTagSlot.ph * 0.5) + 10;
+          hoverTagEl.style.left = `${tagX}px`;
+          hoverTagEl.style.top = `${tagY}px`;
+          hoverTagEl.style.opacity = hoverTagAlpha.toFixed(4);
+        } else {
+          hoverTagEl.style.opacity = '0';
+        }
+
+        // Focus overlay & close button
+        const focusTextAlpha = clamp((focus - 0.55) / 0.45, 0, 1);
+        if (focusCell && focusTextAlpha > 0.002) {
+          const fp = focusCell.product;
+          const fw = fwBase * (fp.w / 850);
+          const fh = fw * (fp.h / fp.w);
+          const centerY = VH / 2 - 0.05 * VH;
+          const topEdge = centerY - fh / 2;
+          const bottomEdge = centerY + fh / 2;
+          const riseY = (1 - focusTextAlpha) * 8;
+
+          focusNameEl.textContent = fp.name;
+          focusPriceEl.textContent = `$${fp.price}`;
+          focusNameEl.style.top = `${bottomEdge + 26}px`;
+          focusNameEl.style.transform = `translate(-50%, ${riseY}px)`;
+          const focusRowEl = focusEl.querySelector('.row');
+          focusRowEl.style.top = `${bottomEdge + 62}px`;
+          focusRowEl.style.transform = `translate(-50%, ${riseY}px)`;
+
+          focusEl.style.opacity = focusTextAlpha.toFixed(4);
+          focusBuyEl.style.pointerEvents = focusTextAlpha > 0.5 ? 'auto' : 'none';
+
+          closeEl.style.left = `${VW / 2 + fw / 2 - 6}px`;
+          closeEl.style.top = `${topEdge - 34}px`;
+          closeEl.style.transform = `translateY(${riseY}px)`;
+          closeEl.style.opacity = focusTextAlpha.toFixed(4);
+          closeEl.style.pointerEvents = focusTextAlpha > 0.5 ? 'auto' : 'none';
+        } else {
+          focusEl.style.opacity = '0';
+          focusBuyEl.style.pointerEvents = 'none';
+          closeEl.style.opacity = '0';
+          closeEl.style.pointerEvents = 'none';
+        }
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>
